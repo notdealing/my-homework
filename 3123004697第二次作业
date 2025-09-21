@@ -1,0 +1,124 @@
+import sys
+import re
+import math
+import os
+
+import sys
+import re
+import math
+import os
+
+def read_file(file_path):
+    """读取文件内容"""
+    try:
+        # 确保使用正确的路径
+        if not os.path.isabs(file_path):
+            file_path = os.path.join(os.getcwd(), file_path)
+        with open(file_path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except Exception as e:
+        raise IOError(f"无法读取文件 {file_path}: {e}")
+
+def write_file(file_path, content):
+    """将内容写入文件"""
+    try:
+        # 确保使用正确的路径
+        if not os.path.isabs(file_path):
+            file_path = os.path.join(os.getcwd(), file_path)
+        with open(file_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+    except Exception as e:
+        raise IOError(f"无法写入文件 {file_path}: {e}")
+
+
+
+def preprocess_text(text):
+    """预处理文本：移除所有空白字符"""
+    return re.sub(r'\s', '', text)
+
+
+def handle_edge_cases(text1, text2):
+    """处理边界情况（空文本、短文本）"""
+    if len(text1) == 0 and len(text2) == 0:
+        return 1.0
+    elif len(text1) == 0 or len(text2) == 0:
+        return 0.0
+    elif len(text1) < 2 or len(text2) < 2:
+        return 1.0 if text1 == text2 else 0.0
+    return None
+
+
+def get_ngram_frequency(text, n=2):
+    """生成n-gram频率字典"""
+    freq_dict = {}
+    for i in range(len(text) - n + 1):
+        ngram = text[i:i + n]
+        freq_dict[ngram] = freq_dict.get(ngram, 0) + 1
+    return freq_dict
+
+
+def cosine_similarity(vec1, vec2):
+    """计算两个频率向量的余弦相似度"""
+    all_keys = set(vec1.keys()) | set(vec2.keys())
+    dot_product = 0
+    for key in all_keys:
+        dot_product += vec1.get(key, 0) * vec2.get(key, 0)
+
+    norm1 = math.sqrt(sum(cnt ** 2 for cnt in vec1.values()))
+    norm2 = math.sqrt(sum(cnt ** 2 for cnt in vec2.values()))
+
+    if norm1 * norm2 == 0:
+        return 0.0
+    return dot_product / (norm1 * norm2)
+
+
+def calculate_similarity(text1, text2, n=2):
+    """计算两个文本的相似度"""
+    edge_result = handle_edge_cases(text1, text2)
+    if edge_result is not None:
+        return edge_result
+
+    freq1 = get_ngram_frequency(text1, n)
+    freq2 = get_ngram_frequency(text2, n)
+
+    return cosine_similarity(freq1, freq2)
+
+
+def format_result(similarity):
+    """格式化相似度结果为两位小数"""
+    return "{:.2f}".format(round(similarity, 2))
+
+
+def main():
+    """主函数：处理命令行参数并执行查重"""
+    if len(sys.argv) < 4:
+        print("需要三个参数：原文文件、抄袭版文件、答案文件")
+        return 1
+
+    orig_file_path = sys.argv[1]
+    plag_file_path = sys.argv[2]
+    ans_file_path = sys.argv[3]
+
+    try:
+        orig_text = read_file(orig_file_path)
+        plag_text = read_file(plag_file_path)
+
+        orig_processed = preprocess_text(orig_text)
+        plag_processed = preprocess_text(plag_text)
+
+        similarity = calculate_similarity(orig_processed, plag_processed)
+
+        result = format_result(similarity)
+
+        write_file(ans_file_path, result)
+
+        print(f"查重完成，相似度: {result}")
+        return 0
+
+    except Exception as e:
+        print(f"程序执行出错: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
